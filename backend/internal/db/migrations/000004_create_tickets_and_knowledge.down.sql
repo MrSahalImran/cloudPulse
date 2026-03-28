@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS knowledge_graph_edges;
+DROP TABLE IF EXISTS rca_analyses;
+DROP TABLE IF EXISTS tickets;
+DROP EXTENSION IF EXISTS vector;

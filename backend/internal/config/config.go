@@ -64,7 +64,7 @@ func Load() *Config {
 			User:     requireEnv("DB_USER"),
 			Password: requireEnv("DB_PASSWORD"),
 			Name:     requireEnv("DB_NAME"),
-			SSLMode:  getEnvOrDefault("DB_SSLMODE", "disable"),
+			SSLMode:  getEnvOrDefault("DB_SSL_MODE", "disable"),
 		},
 		Redis: RedisConfig{
 			Host:     requireEnv("REDIS_HOST"),

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/MrSahalImran/cloudpulse/internal/config"
+	"github.com/MrSahalImran/cloudpulse/internal/db"
 	"github.com/gin-gonic/gin"
 )
 
@@ -20,6 +21,25 @@ func main() {
 	if cfg.App.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
+
+	// runing migrations before acception any traffic
+	databaseURL := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s", cfg.Database.User, cfg.Database.Password, cfg.Database.Host, cfg.Database.Port, cfg.Database.Name, cfg.Database.SSLMode)
+
+	if err := db.RunMigrations(databaseURL); err != nil {
+		fmt.Printf("Migration error: %v\n", err)
+		os.Exit(1)
+	}
+
+	// connect GORM
+
+	database, err := db.Connect(cfg.Database)
+	if err != nil {
+		fmt.Printf("Database connection error: %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Database connected")
+	_ = database
 
 	router := gin.Default()
 
