@@ -9,9 +9,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MrSahalImran/cloudpulse/internal/api"
+	"github.com/MrSahalImran/cloudpulse/internal/api/handlers"
 	"github.com/MrSahalImran/cloudpulse/internal/config"
 	"github.com/MrSahalImran/cloudpulse/internal/db"
+	"github.com/MrSahalImran/cloudpulse/internal/repository"
 	"github.com/gin-gonic/gin"
+
+	authService "github.com/MrSahalImran/cloudpulse/internal/services/auth"
 )
 
 func main() {
@@ -41,17 +46,21 @@ func main() {
 	fmt.Println("Database connected")
 	_ = database
 
-	router := gin.Default()
+	// repositories
+	authRepo := repository.NewAuthRepository(database)
 
-	// health endpint for lb etc.
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status":  "ok",
-			"env":     cfg.App.Env,
-			"version": "0.1.0",
-		})
-		// TODO: add more health checks like db connection, cache connection, etc.
-	})
+	tokenSvc := authService.NewTokenService(
+		cfg.App.Secret,
+		cfg.JWT.AccessTTLMinutes,
+		cfg.JWT.RefreshTTLDays,
+	)
+	authSvc := authService.NewService(authRepo, tokenSvc)
+
+	// handlers
+	authHandler := handlers.NewAuthHandler(authSvc)
+
+	// router
+	router := api.SetupRouter(authHandler, tokenSvc)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.App.Port),
