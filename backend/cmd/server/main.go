@@ -14,8 +14,11 @@ import (
 	"github.com/MrSahalImran/cloudpulse/internal/config"
 	"github.com/MrSahalImran/cloudpulse/internal/db"
 	"github.com/MrSahalImran/cloudpulse/internal/repository"
+	"github.com/MrSahalImran/cloudpulse/internal/simulator"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
+	alertService "github.com/MrSahalImran/cloudpulse/internal/services/alert"
 	authService "github.com/MrSahalImran/cloudpulse/internal/services/auth"
 )
 
@@ -48,19 +51,25 @@ func main() {
 
 	// repositories
 	authRepo := repository.NewAuthRepository(database)
+	serviceRepo := repository.NewServiceRepository(database)
+	alertRepo := repository.NewAlertRepository(database)
 
+	// services
 	tokenSvc := authService.NewTokenService(
 		cfg.App.Secret,
 		cfg.JWT.AccessTTLMinutes,
 		cfg.JWT.RefreshTTLDays,
 	)
 	authSvc := authService.NewService(authRepo, tokenSvc)
+	alertSvc := alertService.NewService(alertRepo, serviceRepo)
 
 	// handlers
 	authHandler := handlers.NewAuthHandler(authSvc)
+	serviceHandler := handlers.NewServiceHandler(alertSvc)
+	alertHandler := handlers.NewAlertHandler(alertSvc)
 
 	// router
-	router := api.SetupRouter(authHandler, tokenSvc)
+	router := api.SetupRouter(authHandler, tokenSvc, alertHandler, (*handlers.ServiceHandler)(serviceHandler))
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.App.Port),
@@ -69,6 +78,9 @@ func main() {
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
+
+	// stops cleanlly
+	ctx, cancel := context.WithCancel(context.Background())
 
 	go func() {
 
@@ -80,6 +92,18 @@ func main() {
 		}
 	}()
 
+	simulatorOrgID := os.Getenv("SIMULATOR_ORG_ID")
+	if simulatorOrgID != "" {
+		orgID, err := parseUUID(simulatorOrgID)
+		if err != nil {
+			sim := simulator.New(alertSvc, orgID)
+
+			go sim.Run(ctx)
+		} else {
+			fmt.Printf("SIMULATOR_ORG_ID not set — simulator disabled. Set it to start firing fake alerts.")
+		}
+	}
+
 	// graceful shutdown and in-flight request handling before procss exits
 
 	quit := make(chan os.Signal, 1)
@@ -88,14 +112,21 @@ func main() {
 
 	fmt.Println("Shutting down server...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// stops simulator
+	cancel()
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 
-	defer cancel()
+	defer shutdownCancel()
 
-	if err := srv.Shutdown(ctx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		fmt.Printf("Server forced to shutdown: %v\n", err)
 	}
 
 	fmt.Println("CloudPulse stopped gracefully")
 
+}
+
+func parseUUID(s string) ([16]byte, error) {
+	// Import uuid at the top
+	return uuid.Parse(s)
 }

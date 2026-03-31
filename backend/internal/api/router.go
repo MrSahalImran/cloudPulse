@@ -10,6 +10,8 @@ import (
 func SetupRouter(
 	authHandler *handlers.AuthHandler,
 	tokenService *auth.TokenService,
+	alertHandler *handlers.AlertHandler,
+	serviceHandler *handlers.ServiceHandler,
 ) *gin.Engine {
 	router := gin.Default()
 
@@ -29,7 +31,19 @@ func SetupRouter(
 	protected := v1.Group("")
 	protected.Use(middleware.RequireAuth(tokenService))
 	{
+		// auth
 		protected.GET("/auth/me", authHandler.Me)
+
+		// services
+		protected.POST("/services", serviceHandler.Create)
+		protected.GET("/services", serviceHandler.List)
+		protected.GET("/services/:id", serviceHandler.Get)
+		protected.DELETE("/services/:id", serviceHandler.Delete)
+
+		// alerts
+		protected.POST("/alerts/ingest", alertHandler.Ingest)
+		protected.GET("/alerts", alertHandler.List)
+		protected.PATCH("/alerts/:id/resolve", alertHandler.Resolve)
 	}
 
 	// health route for load balancer
