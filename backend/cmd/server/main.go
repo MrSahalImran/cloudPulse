@@ -20,6 +20,7 @@ import (
 
 	alertService "github.com/MrSahalImran/cloudpulse/internal/services/alert"
 	authService "github.com/MrSahalImran/cloudpulse/internal/services/auth"
+	"github.com/MrSahalImran/cloudpulse/internal/services/correlation"
 )
 
 func main() {
@@ -53,6 +54,7 @@ func main() {
 	authRepo := repository.NewAuthRepository(database)
 	serviceRepo := repository.NewServiceRepository(database)
 	alertRepo := repository.NewAlertRepository(database)
+	incidentRepo := repository.NewIncidentRepository(database)
 
 	// services
 	tokenSvc := authService.NewTokenService(
@@ -61,15 +63,20 @@ func main() {
 		cfg.JWT.RefreshTTLDays,
 	)
 	authSvc := authService.NewService(authRepo, tokenSvc)
-	alertSvc := alertService.NewService(alertRepo, serviceRepo)
+
+	// corelation engine initaied before alert service
+	correlationEngine := correlation.NewEngine(incidentRepo, alertRepo)
+
+	alertSvc := alertService.NewService(alertRepo, serviceRepo, correlationEngine)
 
 	// handlers
 	authHandler := handlers.NewAuthHandler(authSvc)
 	serviceHandler := handlers.NewServiceHandler(alertSvc)
 	alertHandler := handlers.NewAlertHandler(alertSvc)
+	incidentHandler := handlers.NewIncidentHandler(incidentRepo)
 
 	// router
-	router := api.SetupRouter(authHandler, tokenSvc, alertHandler, (*handlers.ServiceHandler)(serviceHandler))
+	router := api.SetupRouter(authHandler, tokenSvc, alertHandler, (*handlers.ServiceHandler)(serviceHandler), incidentHandler)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.App.Port),
@@ -91,6 +98,9 @@ func main() {
 			os.Exit(1)
 		}
 	}()
+
+	// corelation engine runs in background
+	go correlationEngine.Run(ctx)
 
 	simulatorOrgID := os.Getenv("SIMULATOR_ORG_ID")
 	if simulatorOrgID != "" {

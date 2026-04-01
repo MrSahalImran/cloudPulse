@@ -12,6 +12,7 @@ func SetupRouter(
 	tokenService *auth.TokenService,
 	alertHandler *handlers.AlertHandler,
 	serviceHandler *handlers.ServiceHandler,
+	incidentHandler *handlers.IncidentHandler,
 ) *gin.Engine {
 	router := gin.Default()
 
@@ -44,6 +45,11 @@ func SetupRouter(
 		protected.POST("/alerts/ingest", alertHandler.Ingest)
 		protected.GET("/alerts", alertHandler.List)
 		protected.PATCH("/alerts/:id/resolve", alertHandler.Resolve)
+
+		// incidents
+		protected.GET("/incidents", incidentHandler.List)
+		protected.GET("/incidents/:id", incidentHandler.Get)
+		protected.PATCH("/incidents/:id/resolve", incidentHandler.Resolve)
 	}
 
 	// health route for load balancer

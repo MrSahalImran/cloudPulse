@@ -82,6 +82,26 @@ type Alert struct {
 	CreatedAt     time.Time      `json:"created_at"`
 }
 
+type Incident struct {
+	Base
+	OrgID      uuid.UUID  `gorm:"type:uuid;not null" json:"org_id"`
+	Title      string     `gorm:"not null" json:"title"`
+	Severity   string     `gorm:"not null" json:"severity"`
+	Status     string     `gorm:"default:'open'" json:"status"`
+	StartedAt  time.Time  `gorm:"not null" json:"started_at"`
+	ResolvedAt *time.Time `json:"resolved_at"`
+	ResolvedBy *uuid.UUID `gorm:"type:uuid" json:"resolved_by"`
+	TtdSeconds *int       `json:"ttd_seconds"` // time to detect
+	TtrSeconds *int       `json:"ttr_seconds"` // time to resolve
+
+	Alerts []Alert `gorm:"many2many:incident_alerts;foreignKey:ID;joinForeignKey:IncidentID;References:ID;joinReferences:AlertID" json:"alerts,omitempty"`
+}
+
+type IncidentAlert struct {
+	IncidentID uuid.UUID `gorm:"type:uuid;primaryKey" json:"incident_id"`
+	AlertID    uuid.UUID `gorm:"type:uuid;primaryKey" json:"alert_id"`
+}
+
 // tablename overrides and must match migration table names exactly
 func (Organization) TableName() string  { return "organizations" }
 func (User) TableName() string          { return "users" }
@@ -89,3 +109,5 @@ func (OrgMembership) TableName() string { return "org_memberships" }
 func (RefreshToken) TableName() string  { return "refresh_tokens" }
 func (Service) TableName() string       { return "services" }
 func (Alert) TableName() string         { return "alerts" }
+func (Incident) TableName() string      { return "incidents" }
+func (IncidentAlert) TableName() string { return "incident_alerts" }

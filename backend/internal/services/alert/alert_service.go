@@ -15,12 +15,19 @@ import (
 type Service struct {
 	alertRepo   *repository.AlertRepository
 	serviceRepo *repository.ServiceRepository
+
+	engine CorrelationEngine
 }
 
-func NewService(alertRepo *repository.AlertRepository, serviceRepo *repository.ServiceRepository) *Service {
+type CorrelationEngine interface {
+	ProcessAlert(alert models.Alert)
+}
+
+func NewService(alertRepo *repository.AlertRepository, serviceRepo *repository.ServiceRepository, engine CorrelationEngine) *Service {
 	return &Service{
 		alertRepo:   alertRepo,
 		serviceRepo: serviceRepo,
+		engine:      engine,
 	}
 }
 
@@ -139,6 +146,10 @@ func (s *Service) IngestAlert(orgID uuid.UUID, input IngestAlertInput) (*models.
 
 	if err := s.alertRepo.Create(alert); err != nil {
 		return nil, fmt.Errorf("failed to create alert: %w", err)
+	}
+
+	if s.engine != nil {
+		s.engine.ProcessAlert(*alert)
 	}
 
 	return alert, nil
