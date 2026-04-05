@@ -102,6 +102,19 @@ type IncidentAlert struct {
 	AlertID    uuid.UUID `gorm:"type:uuid;primaryKey" json:"alert_id"`
 }
 
+type RCAAnalysis struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	OrgID          uuid.UUID `gorm:"type:uuid;not null"   json:"org_id"`
+	IncidentID     uuid.UUID `gorm:"type:uuid;not null"   json:"incident_id"`
+	ModelVersion   string    `gorm:"not null"             json:"model_version"`
+	PromptHash     string    `json:"prompt_hash"`
+	RootCause      string    `json:"root_cause"`
+	RecommendedFix string    `json:"recommended_fix"`
+	Confidence     string    `json:"confidence"`
+	TokensUsed     int       `json:"tokens_used"`
+	GeneratedAt    time.Time `gorm:"default:now()"       json:"generated_at"`
+}
+
 // tablename overrides and must match migration table names exactly
 func (Organization) TableName() string  { return "organizations" }
 func (User) TableName() string          { return "users" }
@@ -111,3 +124,4 @@ func (Service) TableName() string       { return "services" }
 func (Alert) TableName() string         { return "alerts" }
 func (Incident) TableName() string      { return "incidents" }
 func (IncidentAlert) TableName() string { return "incident_alerts" }
+func (RCAAnalysis) TableName() string   { return "rca_analyses" }

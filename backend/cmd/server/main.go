@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/MrSahalImran/cloudpulse/internal/services/ai"
 	alertService "github.com/MrSahalImran/cloudpulse/internal/services/alert"
 	authService "github.com/MrSahalImran/cloudpulse/internal/services/auth"
 	"github.com/MrSahalImran/cloudpulse/internal/services/correlation"
@@ -56,6 +57,18 @@ func main() {
 	alertRepo := repository.NewAlertRepository(database)
 	incidentRepo := repository.NewIncidentRepository(database)
 
+	// AI Provider — swap between mock and real with AI_PROVIDER env var
+	var aiProvider ai.Provider
+	if cfg.AI.Provider == "gemini" && cfg.AI.GeminiKey != "" {
+		aiProvider = ai.NewGeminiProvider(cfg.AI.GeminiKey)
+		fmt.Println("Using Gemini AI provider")
+	} else {
+		aiProvider = ai.NewMockProvider()
+		fmt.Println("Using Mock AI provider")
+	}
+
+	rcaService := ai.NewRCAService(aiProvider, database)
+
 	// services
 	tokenSvc := authService.NewTokenService(
 		cfg.App.Secret,
@@ -73,7 +86,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authSvc)
 	serviceHandler := handlers.NewServiceHandler(alertSvc)
 	alertHandler := handlers.NewAlertHandler(alertSvc)
-	incidentHandler := handlers.NewIncidentHandler(incidentRepo)
+	incidentHandler := handlers.NewIncidentHandler(incidentRepo, rcaService)
 
 	// router
 	router := api.SetupRouter(authHandler, tokenSvc, alertHandler, (*handlers.ServiceHandler)(serviceHandler), incidentHandler)

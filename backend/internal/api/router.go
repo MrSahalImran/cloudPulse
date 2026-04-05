@@ -50,6 +50,8 @@ func SetupRouter(
 		protected.GET("/incidents", incidentHandler.List)
 		protected.GET("/incidents/:id", incidentHandler.Get)
 		protected.PATCH("/incidents/:id/resolve", incidentHandler.Resolve)
+		protected.POST("/incidents/:id/rca", incidentHandler.GenerateRCA)
+		protected.GET("/incidents/:id/rca", incidentHandler.GetRCA)
 	}
 
 	// health route for load balancer

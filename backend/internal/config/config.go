@@ -14,6 +14,7 @@ type Config struct {
 	Redis    RedisConfig
 	JWT      JWTConfig
 	Claude   ClaudeConfig
+	AI       AIConfig
 }
 
 type AppConfig struct {
@@ -44,6 +45,11 @@ type JWTConfig struct {
 
 type ClaudeConfig struct {
 	APIKey string
+}
+
+type AIConfig struct {
+	Provider  string
+	GeminiKey string
 }
 
 func Load() *Config {
@@ -77,6 +83,10 @@ func Load() *Config {
 		},
 		Claude: ClaudeConfig{
 			APIKey: requireEnv("ANTHROPIC_API_KEY"),
+		},
+		AI: AIConfig{
+			Provider:  getEnvOrDefault("AI_PROVIDER", "mock"),
+			GeminiKey: getEnvOrDefault("GEMINI_API_KEY", ""),
 		},
 	}
 
